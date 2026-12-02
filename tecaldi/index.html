@@ -134,6 +134,7 @@ input[type=range]{width:100%;accent-color:var(--rh)}
     <div><h1>Tecaldi</h1><p>Elegí una canción y tocala en tu teclado</p></div>
   </div>
 
+  <button class="btn primary" id="installBtn" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Instalar Tecaldi en esta computadora</button>
   <button class="kidcard" id="toKid" type="button"><span class="em" aria-hidden="true">🧸</span><span><b>Modo Peque</b><span>Para chicos: colores en vez de notas, teclas grandes y premios</span></span></button>
 
   <div class="search">
@@ -834,6 +835,12 @@ const up=e=>{const m=ptrKey.get(e.pointerId);if(m!=null){touchHeld.delete(m);ptr
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 
 showHome();
+/* Install as a desktop app (works when served from its own address) */
+let installEv=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e;$("installBtn").hidden=false;});
+$("installBtn").addEventListener("click",async()=>{if(!installEv)return;installEv.prompt();try{await installEv.userChoice;}catch(e){}installEv=null;$("installBtn").hidden=true;});
+window.addEventListener("appinstalled",()=>{$("installBtn").hidden=true;});
+if("serviceWorker" in navigator&&/github\.io$/.test(location.hostname)){navigator.serviceWorker.register("sw.js").catch(()=>{});}
 document.addEventListener("keydown",e=>{if(stageOn&&e.code==="Space"&&e.target===document.body){e.preventDefault();setPlaying(!playing);}});
 })();
 </script>
