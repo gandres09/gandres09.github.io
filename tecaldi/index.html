@@ -199,6 +199,7 @@ input[type=range]{width:100%;accent-color:var(--rh)}
     <button class="btn" id="kidExit" type="button">Salir</button>
   </div>
   <div class="kidgrid" id="kidSongs"></div>
+  <button class="btn" id="kidImport" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>Agregar canción (archivo MIDI)</button>
   <div class="shelf">
     <h2>Mis figuritas</h2>
     <div class="stickers" id="stickers"></div>
@@ -283,10 +284,14 @@ const BUILTIN = [
   { id:"minueto", title:"Minueto en Sol", by:"C. Petzold (atrib. Bach)", level:"Media", bpm:110, tags:"minuet bach sol",
     R:"D5 G4/.5 A4/.5 B4/.5 C5/.5 D5 G4 G4 E5 C5/.5 D5/.5 E5/.5 F#5/.5 G5 G4 G4 C5 D5/.5 C5/.5 B4/.5 A4/.5 B4 C5/.5 B4/.5 A4/.5 G4/.5 F#4 G4/.5 A4/.5 B4/.5 G4/.5 A4/3 D5 G4/.5 A4/.5 B4/.5 C5/.5 D5 G4 G4 E5 C5/.5 D5/.5 E5/.5 F#5/.5 G5 G4 G4 C5 D5/.5 C5/.5 B4/.5 A4/.5 B4 C5/.5 B4/.5 A4/.5 G4/.5 A4 B4/.5 A4/.5 G4/.5 F#4/.5 G4/3",
     L:"G3/2 A3 B3/3 C4/3 B3/3 A3/3 G3/3 D4/3 D3/3 G3/2 A3 B3/3 C4/3 B3/3 A3/3 G3/3 D3/3 G2/3" },
-  { id:"patitos", kid:"🦆", title:"Mis patitos", by:"Tradicional", level:"Inicio", bpm:100, tags:"patitos patos alle meine entchen infantil",
+  { id:"patitos", kid:"🐥", title:"Los pollitos dicen", by:"Tradicional", level:"Inicio", bpm:100, tags:"pollitos pio patitos infantil",
     R:"C4 D4 E4 F4 G4/2 G4/2 A4 A4 A4 A4 G4/4 A4 A4 A4 A4 G4/4 F4 F4 F4 F4 E4/2 E4/2 D4 D4 D4 D4 C4/4" },
   { id:"corderito", kid:"🐑", title:"María tenía un corderito", by:"Tradicional", level:"Inicio", bpm:100, tags:"mary had a little lamb corderito oveja infantil",
     R:"E4 D4 C4 D4 E4 E4 E4/2 D4 D4 D4/2 E4 G4 G4/2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4/4" },
+  { id:"puente", kid:"🌉", title:"El puente de Londres", by:"Tradicional", level:"Inicio", bpm:100, tags:"london bridge puente infantil",
+    R:"G4/1.5 A4/.5 G4 F4 E4 F4 G4/2 D4 E4 F4/2 E4 F4 G4/2 G4/1.5 A4/.5 G4 F4 E4 F4 G4/2 D4/2 G4/2 E4 C4/3" },
+  { id:"barca", kid:"🚣", title:"Rema tu barca", by:"Tradicional", level:"Inicio", bpm:100, tags:"row your boat rema barca infantil",
+    R:"C4/1.5 C4/1.5 C4 D4/.5 E4/1.5 E4 D4/.5 E4 F4/.5 G4/3 C5/.5 C5/.5 C5/.5 G4/.5 G4/.5 G4/.5 E4/.5 E4/.5 E4/.5 C4/.5 C4/.5 C4/.5 G4 F4/.5 E4 D4/.5 C4/3" },
   { id:"martinillo", kid:"🔔", title:"Martinillo", by:"Tradicional", level:"Inicio", bpm:100, tags:"frere jacques fray santiago campanas infantil",
     R:"C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4/2 E4 F4 G4/2 G4/.5 A4/.5 G4/.5 F4/.5 E4 C4 G4/.5 A4/.5 G4/.5 F4/.5 E4 C4 C4 G3 C4/2 C4 G3 C4/2" },
   { id:"escala", kid:"🪜", title:"Escala de Do (para calentar)", by:"Ejercicio", level:"Inicio", bpm:80, tags:"escala do mayor ejercicio scale", notes:(() => {
@@ -394,10 +399,10 @@ $("q").addEventListener("input",renderList);
 renderList();
 function renderKid(){
   const g=$("kidSongs");g.textContent="";
-  const songs=allSongs().filter(s=>BUILTIN.find(b=>b.id===s.id&&b.kid));
+  const songs=allSongs().filter(s=>!s.builtin||BUILTIN.find(b=>b.id===s.id&&b.kid));
   songs.forEach((s,i)=>{const b=document.createElement("button");b.type="button";b.className="kidsong";
     b.style.background=["#ffd23f","#3ec6ff","#4cd964","#ff9a3c","#c86bff","#ff7b9c"][i%6];
-    const em=document.createElement("span");em.className="em";em.textContent=BUILTIN.find(x=>x.id===s.id).kid;
+    const em=document.createElement("span");em.className="em";em.textContent=s.builtin?BUILTIN.find(x=>x.id===s.id).kid:"🎵";
     const t=document.createElement("span");t.textContent=s.title.replace(" (para calentar)","").replace(", ¿dónde estás?","");
     const got=stickers.filter(x=>x.song===s.id).length;const gg=document.createElement("span");gg.className="got";gg.textContent=got?"⭐".repeat(Math.min(got,5)):"¡Nueva!";
     b.append(em,t,gg);b.addEventListener("click",()=>openSong(s));g.appendChild(b);});
@@ -408,6 +413,7 @@ function renderKid(){
   [0,2,4,5,7,9,11].forEach(pc=>{const e=document.createElement("span");e.style.background=KCOL[pc];e.textContent=NAMES[pc];c.appendChild(e);});
 }
 function showHome(){$("stage").hidden=true;$("home").hidden=S.kid;$("kidHome").hidden=!S.kid;if(S.kid)renderKid();else renderList();window.scrollTo(0,0);}
+$("kidImport").addEventListener("click",()=>$("file").click());
 $("toKid").addEventListener("click",()=>{S.kid=true;save();showHome();});
 $("kidExit").addEventListener("click",()=>{S.kid=false;save();showHome();});
 
@@ -428,7 +434,7 @@ $("file").addEventListener("change",async e=>{
     alertBox("No pude leer ese archivo. Probá con otro archivo .mid de la misma canción.");
   }
 });
-function alertBox(msg){const nr=$("noRes");nr.hidden=false;nr.textContent=msg;}
+function alertBox(msg){if(S.kid){const b=$("kidImport"),o=b.innerHTML;b.textContent=msg;setTimeout(()=>b.innerHTML=o,4000);return;}const nr=$("noRes");nr.hidden=false;nr.textContent=msg;}
 
 function parseMidi(buf){
   const dv=new DataView(buf);let p=0;
