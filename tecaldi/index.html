@@ -84,8 +84,19 @@ input[type=range]{width:100%;accent-color:var(--rh)}
 .bar .ttl b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar .ttl span{font-size:12px;color:var(--muted)}
 .chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:5px 9px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:var(--panel2)}
-.spd{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-.spd input{width:80px}
+.spd{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted);flex:none}
+.bar>.chip,.bar>.beatdots{flex:none}
+.spd span{font-size:16px}
+.spd button{width:32px;height:32px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:18px;line-height:1;display:grid;place-items:center}
+.spd input{width:54px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+.spd button.orig{width:auto;padding:0 8px;font-size:12px}
+button.chip{cursor:pointer}
+.chip.bar{font-variant-numeric:tabular-nums;min-width:96px;justify-content:center}
+.ibtn[aria-pressed="true"]{background:var(--rh);color:#06121d;border-color:transparent}
+.beatdots{display:flex;gap:4px}
+.beatdots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.beatdots i.on{background:var(--fg)}
+.beatdots i.on.first{background:var(--rh)}
 .prog{height:3px;background:var(--panel2)}
 .prog i{display:block;height:100%;width:0;background:var(--rh)}
 #cv{flex:1;width:100%;display:block;touch-action:none;min-height:0}
@@ -171,7 +182,7 @@ input[type=range]{width:100%;accent-color:var(--rh)}
       <small id="modeHelp"></small>
     </div>
     <div class="grid2">
-      <div class="field"><label for="speed">Velocidad: <b id="speedV">60%</b></label><input id="speed" type="range" min="25" max="120" step="5" value="60"></div>
+      <label class="toggle" for="metHome"><span>Metrónomo</span><input id="metHome" type="checkbox"></label>
       <div class="field"><label for="sens">Sensibilidad del micrófono: <b id="sensV">media</b></label><input id="sens" type="range" min="1" max="5" step="1" value="3"></div>
     </div>
     <div class="grid2">
@@ -231,7 +242,16 @@ input[type=range]{width:100%;accent-color:var(--rh)}
     <div class="ttl"><b id="sTitle"></b><span id="sSub"></span></div>
     <span class="chip" id="score">0 bien · 0 errores</span>
     <span class="chip" id="micChip"><span class="dot" id="micDot2"></span><span id="heard2">–</span></span>
-    <div class="spd"><span id="spdLab">60%</span><input id="speed2" type="range" min="25" max="120" step="5" value="60" aria-label="Velocidad"></div>
+    <span class="chip bar" id="barChip" aria-live="off">Compás –</span>
+    <span class="beatdots" id="beatDots" aria-hidden="true"></span>
+    <button class="chip" id="tsChip" type="button" title="Cambiar compás">4/4</button>
+    <div class="spd" title="Tempo en negras por minuto">
+      <button type="button" id="tDown" aria-label="Más lento">−</button>
+      <span>♩=</span><input id="bpm" type="number" inputmode="numeric" min="20" max="300" value="120" aria-label="Tempo (BPM)">
+      <button type="button" id="tUp" aria-label="Más rápido">+</button>
+      <button type="button" class="chip orig" id="tOrig" title="Volver al tempo original">orig. 120</button>
+    </div>
+    <button class="ibtn" id="metBtn" type="button" aria-pressed="false" aria-label="Metrónomo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 3h6l4 18H5z"/><path d="M12 15 17 6"/><path d="M8 15h8"/></svg></button>
   </div>
   <div class="prog"><i id="prog"></i></div>
   <canvas id="cv"></canvas>
@@ -256,13 +276,13 @@ input[type=range]{width:100%;accent-color:var(--rh)}
 /* ================= Song library ================= */
 // Notes: [midi, start, duration, hand]  in beats. hand: "R" | "L"
 const BUILTIN = [
-  { id:"oda", kid:"🎉", title:"Himno a la alegría", by:"Beethoven", level:"Fácil", bpm:92, tags:"oda ode joy novena sinfonia", notes:(() => {
+  { id:"oda", ts:[4,4],  kid:"🎉", title:"Himno a la alegría", by:"Beethoven", level:"Fácil", bpm:92, tags:"oda ode joy novena sinfonia", notes:(() => {
       const r=[[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[64,1.5],[62,.5],[62,2],
                [64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[62,1.5],[60,.5],[60,2]];
       const out=[]; let t=0; for(const [m,d] of r){out.push([m,t,d,"R"]);t+=d;}
       [48,43,48,43,48,43,48,43].forEach((m,i)=>out.push([m,i*4,i===7?4:3.5,"L"]));
       return out; })() },
-  { id:"elisa", title:"Para Elisa", by:"Beethoven", level:"Media", bpm:230, tags:"fur elise fuer", notes:(() => {
+  { id:"elisa", ts:[3,8], unit:4, pickup:.5,  title:"Para Elisa", by:"Beethoven", level:"Media", bpm:230, tags:"fur elise fuer", notes:(() => {
       const out=[]; const R=(m,t,d=1)=>out.push([m,t,d,"R"]), L=(m,t,d=1)=>out.push([m,t,d,"L"]);
       const A1=(o)=>{[[76,0],[75,1],[76,2],[75,3],[76,4],[71,5],[74,6],[72,7]].forEach(([m,t])=>R(m,o+t));};
       const Am=(o,r3)=>{R(69,o,2);L(45,o);L(52,o+1);L(57,o+2);R(60,o+3);R(64,o+4);R(69,o+5);};
@@ -272,41 +292,41 @@ const BUILTIN = [
       A1(24); Am(32); E(38,[72,71]);
       R(69,44,4);L(45,44);L(52,45);L(57,46,3);
       return out; })() },
-  { id:"cumple", title:"Feliz cumpleaños", by:"Tradicional", level:"Fácil", bpm:100, tags:"happy birthday cumple", notes:(() => {
+  { id:"cumple", ts:[3,4], pickup:1,  title:"Feliz cumpleaños", by:"Tradicional", level:"Fácil", bpm:100, tags:"happy birthday cumple", notes:(() => {
       const r=[[67,0,.75],[67,.75,.25],[69,1,1],[67,2,1],[72,3,1],[71,4,2],[67,6,.75],[67,6.75,.25],[69,7,1],[67,8,1],[74,9,1],[72,10,2],
                [67,12,.75],[67,12.75,.25],[79,13,1],[76,14,1],[72,15,1],[71,16,1],[69,17,2],[77,19,.75],[77,19.75,.25],[76,20,1],[72,21,1],[74,22,1],[72,23,2]];
       const out=r.map(([m,t,d])=>[m,t,d,"R"]);
       [[48,1,3],[43,4,3],[43,7,3],[48,10,3],[48,13,3],[41,16,3],[43,19,3],[48,22,3]].forEach(([m,t,d])=>out.push([m,t,d,"L"]));
       return out; })() },
-  { id:"estrellita", kid:"⭐", title:"Estrellita, ¿dónde estás?", by:"Tradicional", level:"Inicio", bpm:96, tags:"twinkle little star estrella infantil",
+  { id:"estrellita", ts:[4,4],  kid:"⭐", title:"Estrellita, ¿dónde estás?", by:"Tradicional", level:"Inicio", bpm:96, tags:"twinkle little star estrella infantil",
     R:"C4 C4 G4 G4 A4 A4 G4/2 F4 F4 E4 E4 D4 D4 C4/2 G4 G4 F4 F4 E4 E4 D4/2 G4 G4 F4 F4 E4 E4 D4/2 C4 C4 G4 G4 A4 A4 G4/2 F4 F4 E4 E4 D4 D4 C4/2",
     L:"C3/2 C3/2 F3/2 C3/2 F3/2 C3/2 G2/2 C3/2 C3/2 F3/2 C3/2 G2/2 C3/2 F3/2 C3/2 G2/2 C3/2 C3/2 F3/2 C3/2 F3/2 C3/2 G2/2 C3/2" },
-  { id:"jingle", title:"Navidad, Navidad (Jingle Bells)", by:"J. Pierpont", level:"Fácil", bpm:120, tags:"jingle bells navidad villancico cascabeles",
+  { id:"jingle", ts:[4,4],  title:"Navidad, Navidad (Jingle Bells)", by:"J. Pierpont", level:"Fácil", bpm:120, tags:"jingle bells navidad villancico cascabeles",
     R:"E4 E4 E4/2 E4 E4 E4/2 E4 G4 C4/1.5 D4/.5 E4/4 F4 F4 F4/1.5 F4/.5 F4 E4 E4 E4/.5 E4/.5 E4 D4 D4 E4 D4/2 G4/2 E4 E4 E4/2 E4 E4 E4/2 E4 G4 C4/1.5 D4/.5 E4/4 F4 F4 F4/1.5 F4/.5 F4 E4 E4 E4/.5 E4/.5 G4 G4 F4 D4 C4/4",
     L:"C3/4 C3/4 C3/4 C3/4 F2/4 C3/4 G2/4 G2/4 C3/4 C3/4 C3/4 C3/4 F2/4 C3/4 G2/4 C3/4" },
-  { id:"saints", title:"When the Saints Go Marching In", by:"Tradicional", level:"Fácil", bpm:120, tags:"saints santos jazz gospel",
+  { id:"saints", ts:[4,4],  title:"When the Saints Go Marching In", by:"Tradicional", level:"Fácil", bpm:120, tags:"saints santos jazz gospel",
     R:"r C4 E4 F4 G4/4 r C4 E4 F4 G4/4 r C4 E4 F4 G4/2 E4/2 C4/2 E4/2 D4/4 r E4 E4 D4 C4/3 C4 E4/2 G4/2 G4/2 F4/2 r E4 F4 G4 E4/2 C4/2 D4/2 D4/2 C4/4",
     L:"r/4 C3/4 C3/4 C3/4 C3/4 C3/4 C3/4 G2/4 G2/4 C3/4 C3/4 F2/4 C3/4 C3/4 G2/4 C3/4" },
-  { id:"paz", title:"Noche de paz", by:"F. Gruber", level:"Fácil", bpm:100, tags:"silent night villancico navidad",
+  { id:"paz", ts:[3,4],  title:"Noche de paz", by:"F. Gruber", level:"Fácil", bpm:100, tags:"silent night villancico navidad",
     R:"G4/1.5 A4/.5 G4 E4/3 G4/1.5 A4/.5 G4 E4/3 D5/2 D5 B4/3 C5/2 C5 G4/3 A4/2 A4 C5/1.5 B4/.5 A4 G4/1.5 A4/.5 G4 E4/3 A4/2 A4 C5/1.5 B4/.5 A4 G4/1.5 A4/.5 G4 E4/3 D5/2 D5 F5/1.5 D5/.5 B4 C5/3 E5/3 C5 G4 E4 G4/1.5 F4/.5 D4 C4/6",
     L:"C3/3 C3/3 C3/3 C3/3 G2/3 G2/3 C3/3 C3/3 F2/3 F2/3 C3/3 C3/3 F2/3 F2/3 C3/3 C3/3 G2/3 G2/3 C3/3 C3/3 C3/3 G2/3 C3/6" },
-  { id:"grace", title:"Amazing Grace", by:"Tradicional", level:"Fácil", bpm:84, tags:"sublime gracia gospel himno",
+  { id:"grace", ts:[3,4], pickup:1,  title:"Amazing Grace", by:"Tradicional", level:"Fácil", bpm:84, tags:"sublime gracia gospel himno",
     R:"G4 C5/2 E5/.5 C5/.5 E5/2 D5 C5/2 A4 G4/2 G4 C5/2 E5/.5 C5/.5 E5/2 D5 G5/3 G5/2 E5 G5/2 E5/.5 C5/.5 E5/2 D5 C5/2 A4 G4/2 G4 C5/2 E5/.5 C5/.5 E5/2 D5 C5/3",
     L:"r C3/3 C3/3 F2/3 C3/3 C3/3 G2/3 G2/3 G2/3 C3/3 C3/3 F2/3 C3/3 C3/3 G2/3 C3/3" },
-  { id:"minueto", title:"Minueto en Sol", by:"C. Petzold (atrib. Bach)", level:"Media", bpm:110, tags:"minuet bach sol",
+  { id:"minueto", ts:[3,4],  title:"Minueto en Sol", by:"C. Petzold (atrib. Bach)", level:"Media", bpm:110, tags:"minuet bach sol",
     R:"D5 G4/.5 A4/.5 B4/.5 C5/.5 D5 G4 G4 E5 C5/.5 D5/.5 E5/.5 F#5/.5 G5 G4 G4 C5 D5/.5 C5/.5 B4/.5 A4/.5 B4 C5/.5 B4/.5 A4/.5 G4/.5 F#4 G4/.5 A4/.5 B4/.5 G4/.5 A4/3 D5 G4/.5 A4/.5 B4/.5 C5/.5 D5 G4 G4 E5 C5/.5 D5/.5 E5/.5 F#5/.5 G5 G4 G4 C5 D5/.5 C5/.5 B4/.5 A4/.5 B4 C5/.5 B4/.5 A4/.5 G4/.5 A4 B4/.5 A4/.5 G4/.5 F#4/.5 G4/3",
     L:"G3/2 A3 B3/3 C4/3 B3/3 A3/3 G3/3 D4/3 D3/3 G3/2 A3 B3/3 C4/3 B3/3 A3/3 G3/3 D3/3 G2/3" },
-  { id:"patitos", kid:"🐥", title:"Los pollitos dicen", by:"Tradicional", level:"Inicio", bpm:100, tags:"pollitos pio patitos infantil",
+  { id:"patitos", ts:[4,4],  kid:"🐥", title:"Los pollitos dicen", by:"Tradicional", level:"Inicio", bpm:100, tags:"pollitos pio patitos infantil",
     R:"C4 D4 E4 F4 G4/2 G4/2 A4 A4 A4 A4 G4/4 A4 A4 A4 A4 G4/4 F4 F4 F4 F4 E4/2 E4/2 D4 D4 D4 D4 C4/4" },
-  { id:"corderito", kid:"🐑", title:"María tenía un corderito", by:"Tradicional", level:"Inicio", bpm:100, tags:"mary had a little lamb corderito oveja infantil",
+  { id:"corderito", ts:[4,4],  kid:"🐑", title:"María tenía un corderito", by:"Tradicional", level:"Inicio", bpm:100, tags:"mary had a little lamb corderito oveja infantil",
     R:"E4 D4 C4 D4 E4 E4 E4/2 D4 D4 D4/2 E4 G4 G4/2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4/4" },
-  { id:"puente", kid:"🌉", title:"El puente de Londres", by:"Tradicional", level:"Inicio", bpm:100, tags:"london bridge puente infantil",
+  { id:"puente", ts:[4,4],  kid:"🌉", title:"El puente de Londres", by:"Tradicional", level:"Inicio", bpm:100, tags:"london bridge puente infantil",
     R:"G4/1.5 A4/.5 G4 F4 E4 F4 G4/2 D4 E4 F4/2 E4 F4 G4/2 G4/1.5 A4/.5 G4 F4 E4 F4 G4/2 D4/2 G4/2 E4 C4/3" },
-  { id:"barca", kid:"🚣", title:"Rema tu barca", by:"Tradicional", level:"Inicio", bpm:100, tags:"row your boat rema barca infantil",
+  { id:"barca", ts:[6,8],  kid:"🚣", title:"Rema tu barca", by:"Tradicional", level:"Inicio", bpm:100, tags:"row your boat rema barca infantil",
     R:"C4/1.5 C4/1.5 C4 D4/.5 E4/1.5 E4 D4/.5 E4 F4/.5 G4/3 C5/.5 C5/.5 C5/.5 G4/.5 G4/.5 G4/.5 E4/.5 E4/.5 E4/.5 C4/.5 C4/.5 C4/.5 G4 F4/.5 E4 D4/.5 C4/3" },
-  { id:"martinillo", kid:"🔔", title:"Martinillo", by:"Tradicional", level:"Inicio", bpm:100, tags:"frere jacques fray santiago campanas infantil",
+  { id:"martinillo", ts:[4,4],  kid:"🔔", title:"Martinillo", by:"Tradicional", level:"Inicio", bpm:100, tags:"frere jacques fray santiago campanas infantil",
     R:"C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4/2 E4 F4 G4/2 G4/.5 A4/.5 G4/.5 F4/.5 E4 C4 G4/.5 A4/.5 G4/.5 F4/.5 E4 C4 C4 G3 C4/2 C4 G3 C4/2" },
-  { id:"escala", kid:"🪜", title:"Escala de Do (para calentar)", by:"Ejercicio", level:"Inicio", bpm:80, tags:"escala do mayor ejercicio scale", notes:(() => {
+  { id:"escala", ts:[4,4],  kid:"🪜", title:"Escala de Do (para calentar)", by:"Ejercicio", level:"Inicio", bpm:80, tags:"escala do mayor ejercicio scale", notes:(() => {
       const s=[60,62,64,65,67,69,71,72,71,69,67,65,64,62,60]; const out=[];
       s.forEach((m,i)=>{out.push([m,i,1,"R"]);});
       s.forEach((m,i)=>{out.push([m-12,i+16,1,"L"]);});
@@ -326,8 +346,9 @@ function seq(str,hand){
 }
 function builtinToSong(b){
   if(!b.notes)b.notes=[...seq(b.R||"","R"),...seq(b.L||"","L")];
-  const k=60/b.bpm;
+  const k=60/b.bpm, unit=b.unit||1, qbpm=b.bpm/unit, ts=b.ts||[4,4], bpb=ts[0]*4/ts[1];
   return {id:b.id,title:b.title,by:b.by,level:b.level,tags:b.tags,builtin:true,
+          bpm:qbpm,ts,pickup:b.pickup||0,beat0:b.pickup?bpb-b.pickup:0,
           notes:b.notes.map(([m,t,d,h])=>({m,t:t*k,d:Math.max(.12,d*k*.95),h})).sort((a,c)=>a.t-c.t||a.m-c.m)};
 }
 
@@ -339,9 +360,12 @@ let userSongs = store.get("tecaldi.songs",[]);
 function allSongs(){return [...BUILTIN.map(builtinToSong),...userSongs];}
 
 /* ================= Settings ================= */
-const S = Object.assign({hand:"R",mode:"wait",speed:60,sens:3,names:true,full:false,kid:false}, store.get("tecaldi.settings",{}));
+const S = Object.assign({hand:"R",mode:"wait",sens:3,names:true,full:false,kid:false,met:false}, store.get("tecaldi.settings",{}));
 const save=()=>store.set("tecaldi.settings",S);
-const EM=()=>S.kid?"wait":S.mode, EH=()=>S.kid?"R":S.hand, ES=()=>S.kid?50:S.speed;
+const EM=()=>S.kid?"wait":S.mode, EH=()=>S.kid?"R":S.hand;
+let tempo=120; // chosen BPM for the open song
+const ES=()=>song&&song.bpm?100*tempo/song.bpm:100;
+let songMeta=store.get("tecaldi.meta",{}); // per song: {tempo, ts}
 const KCOL=["#ff4d4d","#ff4d4d","#ff9a3c","#ff9a3c","#ffd23f","#4cd964","#4cd964","#3ec6ff","#3ec6ff","#5b6cff","#5b6cff","#c86bff"];
 const STICKERS=["🦁","🐬","🦄","🚀","🐢","🦖","🌈","🍦","🐙","🦋","🚒","🐼","🍓","⚽","🐸","🎈","🐝","🦊","🍉","🚂"];
 let stickers=store.get("tecaldi.stickers",[]);
@@ -361,10 +385,8 @@ function updateModeHelp(){
 }
 updateModeHelp();
 const SENS_TXT=["","muy baja","baja","media","alta","muy alta"];
-function syncSpeed(){ $("speed").value=S.speed;$("speed2").value=S.speed;$("speedV").textContent=S.speed+"%";$("spdLab").textContent=S.speed+"%"; }
-syncSpeed();
-$("speed").addEventListener("input",e=>{S.speed=+e.target.value;syncSpeed();save();});
-$("speed2").addEventListener("input",e=>{S.speed=+e.target.value;syncSpeed();save();});
+$("metHome").checked=S.met;$("metHome").addEventListener("change",e=>{S.met=e.target.checked;save();});
+
 $("sens").value=S.sens;$("sensV").textContent=SENS_TXT[S.sens];
 $("sens").addEventListener("input",e=>{S.sens=+e.target.value;$("sensV").textContent=SENS_TXT[S.sens];save();});
 $("names").checked=S.names;$("names").addEventListener("change",e=>{S.names=e.target.checked;save();});
@@ -438,7 +460,7 @@ $("file").addEventListener("change",async e=>{
     const notes=parseMidi(buf);
     if(notes.length<4) throw new Error("pocas notas");
     const title=f.name.replace(/\.(mid|midi)$/i,"").replace(/[_-]+/g," ").trim()||"Canción";
-    const song={id:"u"+Date.now(),title,by:"Agregada por vos",level:"Tuya",tags:"",notes};
+    const song=Object.assign({id:"u"+Date.now(),title,by:"Agregada por vos",level:"Tuya",tags:"",notes},parseMidi.meta);
     userSongs.push(song);store.set("tecaldi.songs",userSongs);
     $("q").value="";renderList();
     openSong(song);
@@ -456,7 +478,7 @@ function parseMidi(buf){
   if(str(4)!=="MThd")throw new Error("no midi");
   const hl=u32();const fmt=u16();const ntr=u16();const div=u16();p=8+hl;
   if(div&0x8000)throw new Error("smpte");
-  const tempos=[[0,500000]];const tracks=[];
+  const tempos=[[0,500000]];const tracks=[];let tsig=null;
   for(let t=0;t<ntr&&p<dv.byteLength;t++){
     const id=str(4);const len=u32();const end=p+len;
     if(id!=="MTrk"){p=end;continue;}
@@ -464,7 +486,8 @@ function parseMidi(buf){
     while(p<end){
       tick+=vlq();let st=dv.getUint8(p);
       if(st&0x80)p++;else st=rs;
-      if(st===0xFF){const ty=dv.getUint8(p++);const l=vlq();if(ty===0x51&&l===3){tempos.push([tick,(dv.getUint8(p)<<16)|(dv.getUint8(p+1)<<8)|dv.getUint8(p+2)]);}p+=l;continue;}
+      if(st===0xFF){const ty=dv.getUint8(p++);const l=vlq();if(ty===0x51&&l===3){tempos.push([tick,(dv.getUint8(p)<<16)|(dv.getUint8(p+1)<<8)|dv.getUint8(p+2)]);}
+        if(ty===0x58&&l>=2&&!tsig){tsig=[dv.getUint8(p),Math.pow(2,dv.getUint8(p+1))];}p+=l;continue;}
       if(st===0xF0||st===0xF7){p+=vlq();continue;}
       rs=st;const hi=st&0xF0,ch=st&0x0F;
       if(hi===0x90||hi===0x80){const k=dv.getUint8(p++),v=dv.getUint8(p++);const key=ch*128+k;
@@ -488,6 +511,9 @@ function parseMidi(buf){
   }
   out.forEach(n=>{while(n.m<36)n.m+=12;while(n.m>96)n.m-=12;});
   const t0=Math.min(...out.map(n=>n.t));out.forEach(n=>n.t=+(n.t-t0).toFixed(4));
+  { const at0=tempos.filter(x=>x[0]===0);const us=(at0.length===1&&tempos.length>1)?tempos[1][1]:at0[at0.length-1][1];
+    const bpm=Math.round(60e6/us*10)/10, ts=tsig&&tsig[0]>0?tsig:[4,4], bpb=ts[0]*4/ts[1];
+    const b0=t0*bpm/60; parseMidi.meta={bpm,ts,beat0:+((b0%bpb+bpb)%bpb).toFixed(3),pickup:0}; }
   // drop exact duplicates
   const seen=new Set();out=out.filter(n=>{const k=n.m+"@"+Math.round(n.t*50);if(seen.has(k))return false;seen.add(k);return true;});
   return out.sort((a,b)=>a.t-b.t||a.m-b.m);
@@ -623,7 +649,11 @@ function openSong(s){
   lo=Math.floor(lo/12)*12;hi=Math.ceil((hi+1)/12)*12-1;
   if(hi-lo<23){hi=Math.min(96,lo+23);if(hi-lo<23)lo=hi-23;}
   range=S.full?[36,96]:[Math.max(36,lo),Math.min(96,hi)];
-  document.querySelector(".spd").hidden=S.kid;
+  if(!s.bpm){s.bpm=120;s.ts=[4,4];s.beat0=0;s.pickup=0;}
+  const meta=songMeta[s.id]||{};
+  if(meta.ts)s.ts=meta.ts;
+  tempo=meta.tempo||Math.round(S.kid?s.bpm*.6:s.bpm);
+  syncTempo();$("tsChip").hidden=S.kid;
   if(S.kid){let a=Math.min(60,...ms),z=Math.max(72,...ms);if(isBlack(a))a--;if(isBlack(z))z++;range=[a,z];}
   $("sTitle").textContent=s.title;
   $("sSub").textContent={R:"Mano derecha",L:"Mano izquierda",B:"Ambas manos"}[EH()]+" · "+{wait:"Me espera",flow:"Sigue de largo",demo:"Escuchar"}[EM()];
@@ -635,7 +665,8 @@ function openSong(s){
 function reset(){
   const req=song.notes.filter(required);
   groups=[];for(const n of req){const g=groups[groups.length-1];if(g&&n.t-g.t<.06){g.notes.push(n);}else groups.push({t:n.t,notes:[n],hit:new Set(),done:false,min:{}});}
-  gi=0;autoIdx=0;hits=0;errors=0;lateMiss=0;songT=-2.2;flashes.clear();
+  gi=0;autoIdx=0;hits=0;errors=0;lateMiss=0;flashes.clear();
+  { const bpb=barQ(), b0=song.beat0||0; const bStart=Math.floor(b0/bpb)*bpb-bpb; songT=(bStart-b0)*60/song.bpm; if(songT>-1)songT-=bpb*60/song.bpm; lastBeatIdx=null; }
   $("done").hidden=true;updScore();
 }
 function setPlaying(v){playing=v;lastFrame=performance.now();
@@ -648,6 +679,44 @@ $("again").addEventListener("click",()=>{reset();setPlaying(true);});
 const goHome=()=>{stageOn=false;setPlaying(false);showHome();};
 $("back").addEventListener("click",goHome);$("toLib").addEventListener("click",goHome);
 
+/* ---- Tempo, time signature and metronome ---- */
+const barQ=()=>song.ts[0]*4/song.ts[1];                       // bar length in quarter notes
+const beatUnitQ=()=>song.ts[1]===8&&song.ts[0]%3===0?1.5:4/song.ts[1]; // what the metronome clicks
+const beatsInBar=()=>Math.round(barQ()/beatUnitQ());
+const beatAt=t=>t*song.bpm/60+(song.beat0||0);
+let lastBeatIdx=null;
+function syncTempo(){
+  $("bpm").value=tempo;$("tOrig").textContent="orig. "+Math.round(song.bpm);
+  $("tsChip").textContent=song.ts[0]+"/"+song.ts[1];
+  $("metBtn").setAttribute("aria-pressed",String(!!S.met));
+  const bd=$("beatDots");bd.textContent="";for(let i=0;i<beatsInBar();i++)bd.appendChild(document.createElement("i"));
+}
+function saveMeta(){songMeta[song.id]={tempo,ts:song.ts};store.set("tecaldi.meta",songMeta);}
+function setTempo(v){tempo=Math.max(20,Math.min(300,Math.round(v)||tempo));$("bpm").value=tempo;saveMeta();}
+$("bpm").addEventListener("change",e=>setTempo(+e.target.value));
+$("tDown").addEventListener("click",()=>setTempo(tempo-(tempo>60?5:2)));
+$("tUp").addEventListener("click",()=>setTempo(tempo+(tempo>=60?5:2)));
+$("tOrig").addEventListener("click",()=>setTempo(song.bpm));
+const TS_OPTS=[[2,4],[3,4],[4,4],[6,8],[12,8],[5,4]];
+$("tsChip").addEventListener("click",()=>{const i=TS_OPTS.findIndex(x=>x[0]===song.ts[0]&&x[1]===song.ts[1]);song.ts=TS_OPTS[(i+1)%TS_OPTS.length];saveMeta();syncTempo();toast("Compás "+song.ts[0]+"/"+song.ts[1]);});
+$("metBtn").addEventListener("click",()=>{audio();S.met=!S.met;save();$("metHome").checked=S.met;syncTempo();});
+function click(accent){
+  const a=audio(),t=a.currentTime;const o=a.createOscillator(),g=a.createGain();
+  o.type="square";o.frequency.value=accent?1760:1175;
+  g.gain.setValueAtTime(accent?.32:.2,t);g.gain.exponentialRampToValueAtTime(.0001,t+.05);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+.06);
+}
+function beatTick(prevT,newT){
+  const u=beatUnitQ(),n=beatsInBar();
+  const idx=Math.floor((beatAt(newT)+1e-6)/u);
+  if(lastBeatIdx===null){lastBeatIdx=Math.floor((beatAt(prevT)+1e-6)/u);}
+  if(idx>lastBeatIdx){lastBeatIdx=idx;const inBar=((idx%n)+n)%n;
+    if(S.met||newT<0)click(inBar===0);
+    const dots=$("beatDots").children;for(let i=0;i<dots.length;i++){dots[i].className=i===inBar?"on"+(i===0?" first":""):"";}}
+  const b=beatAt(newT),bpb=barQ();
+  const bar=Math.floor(b/bpb)+(song.pickup?0:1);const beat=Math.floor((b-Math.floor(b/bpb)*bpb)/u)+1;
+  $("barChip").textContent=newT<0?"Cuenta: "+beat:"Compás "+bar+" · "+beat;
+}
 function updScore(){$("score").textContent=S.kid?"⭐ "+hits:EM()==="demo"?"Escuchando":`${hits} bien · ${errors} error${errors===1?"":"es"}`;}
 let toastT=0;
 function toast(msg,cls){const t=$("toast");t.textContent=msg;t.className="toast show "+(cls||"");clearTimeout(toastT);toastT=setTimeout(()=>t.className="toast",1100);}
@@ -772,7 +841,7 @@ function draw(now){
   const dtp=1/60;for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.vy+=420*dtp;q.x+=q.vx*dtp;q.y+=q.vy*dtp;q.life-=dtp*1.1;if(q.life<=0){parts.splice(i,1);continue;}
     ctx.globalAlpha=q.life;ctx.fillStyle=q.c;ctx.beginPath();for(let j=0;j<10;j++){const r=j%2?3.5:8,a=j*Math.PI/5-Math.PI/2;ctx.lineTo(q.x+Math.cos(a)*r,q.y+Math.sin(a)*r);}ctx.closePath();ctx.fill();ctx.globalAlpha=1;}
   // count-in
-  if(songT<0&&playing){ctx.fillStyle="rgba(233,237,244,.9)";ctx.font="700 64px Bricolage Grotesque, sans-serif";ctx.textAlign="center";ctx.fillText(String(Math.ceil(-songT)),W/2,kbY/2+20);}
+  if(songT<0&&playing){ctx.fillStyle="rgba(233,237,244,.9)";ctx.font="700 64px Bricolage Grotesque, sans-serif";ctx.textAlign="center";ctx.fillText(String(Math.floor((beatAt(songT)-Math.floor(beatAt(songT)/barQ())*barQ())/beatUnitQ())+1),W/2,kbY/2+20);}
   if(!playing&&!$("done").hidden===false){ctx.fillStyle="rgba(233,237,244,.85)";ctx.font="700 22px Bricolage Grotesque, sans-serif";ctx.textAlign="center";ctx.fillText("En pausa",W/2,kbY/2);}
 }
 
@@ -793,6 +862,7 @@ function tick(now){
       if(!required(n)){const quiet=MIC.on&&!MIDI.on&&EM()!=="demo";if(!quiet)playNote(n.m,n.d/(ES()/100),EM()==="demo"?.55:.28);}
       autoIdx++;
     }
+    beatTick(songT,nt);
     songT=nt;
     const end=Math.max(...notes.map(n=>n.t+n.d));
     $("prog").style.width=Math.max(0,Math.min(100,songT/end*100))+"%";
@@ -814,7 +884,7 @@ function finish(){
   else{const pct=groups.length?Math.round(100*hits/(hits+errors||1)):100;
     $("doneT").textContent=pct>=90?"¡Muy bien!":pct>=70?"¡Bien ahí!":"¡Seguí practicando!";
     $("doneN").textContent=pct+"%";
-    $("doneS").textContent=`${hits} notas bien y ${errors} error${errors===1?"":"es"}.`+(ES()<100?` Cuando te salga, subí la velocidad.`:"");}
+    $("doneS").textContent=`${hits} notas bien y ${errors} error${errors===1?"":"es"}.`+(tempo<song.bpm?` Tocaste a ${tempo} BPM; el original es ${Math.round(song.bpm)}. Cuando te salga, subilo de a poco.`:"");}
   $("done").hidden=false;
 }
 
