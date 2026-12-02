@@ -180,6 +180,17 @@ input[type=range]{width:100%;accent-color:var(--rh)}
   </div>
 
   <div class="sect">
+    <h2>Teclado por cable (computadora)</h2>
+    <div class="mic">
+      <div class="top">
+        <div class="st"><span class="dot" id="kbDot"></span><span id="kbSt">Sin conectar</span></div>
+        <button class="btn primary" id="kbBtn" type="button">Buscar teclado</button>
+      </div>
+      <p id="kbHelp">Conectá el teclado a la computadora con el cable USB y abrí esta página en Chrome o Edge. Cuando el navegador pregunte si permitís usar dispositivos MIDI, tocá “Permitir”. Con el cable la app sabe exactamente qué tecla tocás, sin micrófono.</p>
+    </div>
+  </div>
+
+  <div class="sect">
     <h2>Micrófono</h2>
     <div class="mic">
       <div class="top">
@@ -521,7 +532,36 @@ async function startMic(){
   }
 }
 $("micBtn").addEventListener("click",startMic);
-$("micChip").addEventListener("click",()=>{if(!MIC.on)startMic();});
+$("micChip").addEventListener("click",()=>{if(!MIC.on&&!MIDI.on)startMic();});
+
+/* ================= Keyboard by USB cable (Web MIDI) ================= */
+const MIDI={on:false,access:null,name:""};
+function midiStatus(){
+  const ins=MIDI.access?[...MIDI.access.inputs.values()].filter(i=>i.state!=="disconnected"):[];
+  MIDI.on=ins.length>0;MIDI.name=ins.map(i=>i.name).join(", ");
+  $("kbDot").className="dot "+(MIDI.on?"on":"");
+  $("kbSt").textContent=MIDI.on?"Conectado: "+MIDI.name:"No encuentro el teclado";
+  $("kbBtn").hidden=MIDI.on;
+  if(MIDI.on){$("micDot2").className="dot on";$("heard2").textContent="🎹 Teclado";}
+  ins.forEach(i=>{i.onmidimessage=onMidi;});
+}
+function onMidi(e){
+  const [st,k,v]=e.data;const hi=st&0xF0;
+  if(hi===0x90&&v>0){touchHeld.add(k);$("heard").textContent=NAMES[k%12];if(stageOn){$("heard2").textContent="🎹 "+NAMES[k%12];userNote(k,"midi");}}
+  else if(hi===0x80||(hi===0x90&&v===0)){touchHeld.delete(k);}
+}
+async function startMidi(fromClick){
+  if(!navigator.requestMIDIAccess){
+    if(fromClick){$("kbSt").textContent="Este navegador no puede";$("kbDot").className="dot off";
+      $("kbHelp").textContent="Para usar el teclado con cable abrí esta página en Chrome o Edge en la computadora. En el iPhone no se puede: ahí usá el micrófono.";}
+    return;}
+  try{MIDI.access=await navigator.requestMIDIAccess({sysex:false});MIDI.access.onstatechange=midiStatus;midiStatus();
+    if(!MIDI.on&&fromClick)$("kbHelp").textContent="El navegador no ve ningún teclado. Revisá que el cable esté en el puerto USB TO HOST del teclado (atrás) y que el teclado esté prendido, y tocá “Buscar teclado” otra vez.";}
+  catch(err){$("kbDot").className="dot off";$("kbSt").textContent="Sin permiso";
+    $("kbHelp").textContent="El navegador no dio permiso para usar el teclado. Tocá el candado al lado de la dirección, activá “Dispositivos MIDI” y recargá la página.";}
+}
+$("kbBtn").addEventListener("click",()=>startMidi(true));
+if(navigator.requestMIDIAccess)startMidi(false);else{$("kbSt").textContent="Solo en computadora (Chrome o Edge)";}
 
 const P=new Float64Array(128); // last analysis power per midi (harmonic-weighted)
 let lastAnalysis=0;
@@ -629,13 +669,13 @@ function userNote(m,src){
   // in flow mode a recently passed group may still be accepted (a bit late)
   if(EM()==="flow"){const pg=groups[gi-1];if(pg&&!pg.done)return false;}
   if(S.kid){flash(m,"soft",300);return false;}
-  if(g||src==="touch"){errors++;updScore();flash(m,"bad",450);
+  if(g||src!=="mic"){errors++;updScore();flash(m,"bad",450);
     if(g){const want=[...new Set(g.notes.filter(n=>!g.hit.has(n.m)).map(n=>NAMES[n.m%12]))].join(" + ");toast(`Tocaste ${NAMES[m%12]}, era ${want}`,"bad");}}
   return false;
 }
 let lastWrong=0,lastOkAt=0;
 function micGame(now,dom){
-  if(EM()==="demo"||!playing)return;
+  if(EM()==="demo"||!playing||MIDI.on)return;
   const g=activeGroup(); if(!g)return;
   const fl=floorPow(), gate=0.004*Math.pow(1.6,3-S.sens);
   let any=false;
@@ -749,7 +789,7 @@ function tick(now){
     const notes=song.notes;
     while(autoIdx<notes.length&&notes[autoIdx].t<=nt){
       const n=notes[autoIdx];
-      if(!required(n)){const quiet=MIC.on&&EM()!=="demo";if(!quiet)playNote(n.m,n.d/(ES()/100),EM()==="demo"?.55:.28);}
+      if(!required(n)){const quiet=MIC.on&&!MIDI.on&&EM()!=="demo";if(!quiet)playNote(n.m,n.d/(ES()/100),EM()==="demo"?.55:.28);}
       autoIdx++;
     }
     songT=nt;
